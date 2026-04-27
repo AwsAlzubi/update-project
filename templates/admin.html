@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Sentiment Analysis</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        /* ── CSS STYLING ────────────────────────────────────────── */
+        body {
+            margin: 0;
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: #f0f2f5;
+            color: #333;
+        }
+
+        .admin-container {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .admin-sidebar {
+            background-color: #1a202c;
+            color: #fff;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+        }
+
+        .admin-sidebar .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 2rem;
+            color: #63b3ed;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .admin-sidebar ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .admin-sidebar li {
+            padding: 12px 16px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: #a0aec0;
+        }
+
+        .admin-sidebar li:hover, .admin-sidebar li.active {
+            background-color: #2d3748;
+            color: #fff;
+        }
+
+        .admin-sidebar li.active {
+            background-color: #3182ce;
+        }
+
+        /* Main Content */
+        .admin-content {
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        /* Metrics */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .card {
+            background: #fff;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .card h3 {
+            margin: 0;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            color: #718096;
+        }
+
+        .card p {
+            margin: 10px 0 0 0;
+            font-size: 2rem;
+            font-weight: bold;
+            color: #2d3748;
+        }
+
+        /* Charts */
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .chart-box {
+            background: #fff;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 15Total analysespx rgba(0, 0, 0, 0.05);
+        }
+
+        .btn-primary {
+            background-color: #3182ce;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        @media (max-width: 1024px) {
+            .charts-container { grid-template-columns: 1fr; }
+            .admin-container { grid-template-columns: 80px 1fr; }
+            .sidebar-text { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="admin-container">
+    <nav class="admin-sidebar">
+        <div class="logo">
+            <i class="fas fa-chart-pie"></i>
+            <span class="sidebar-text">AdminPanel</span>
+        </div>
+        <ul>
+            <li class="active"><i class="fas fa-home"></i> <span class="sidebar-text">Overview</span></li>
+            <li><i class="fas fa-users"></i> <span class="sidebar-text">Users</span></li>
+            <li><i class="fas fa-microchip"></i> <span class="sidebar-text">Model Stats</span></li>
+            <li onclick="logout()"><i class="fas fa-sign-out-alt"></i> <span class="sidebar-text">Logout</span></li>
+        </ul>
+    </nav>
+
+    <main class="admin-content">
+        <header>
+            <h1>Dashboard Overview</h1>
+            <button id="retrain-btn" class="btn-primary" onclick="alert('Starting model retraining...')">
+                <i class="fas fa-sync"></i> Retrain Model
+            </button>
+        </header>
+
+        <div class="metrics-grid">
+            <div class="card">
+                <h3>Total Users</h3>
+                <p id="total-users">--</p>
+            </div>
+            <div class="card">
+                <h3>Total Analyses</h3>
+                <p id="total-analyses">--</p>
+            </div>
+            <div class="card">
+                <h3>API Status</h3>
+                <p style="color: #28a745; font-size: 1.2rem;">Active</p>
+            </div>
+        </div>
+
+        <div class="charts-container">
+            <div class="chart-box">
+                <h3>Sentiment Distribution</h3>
+                <div style="height: 300px;">
+                    <canvas id="sentimentChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-box">
+                <h3>Quick Actions</h3>
+                <p>Use the panel to manage users and monitor real-time AI performance metrics.</p>
+                <hr style="border: 0; border-top: 1px solid #eee; margin: 15px 0;">
+                <p style="font-size: 0.9rem; color: #666;">
+                    <strong>Tip:</strong> The doughnut chart updates automatically based on the sentiment results stored in your database.
+                </p>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="{{ url_for('static', filename='admin.js') }}"></script>
+
+</body>
+</html>

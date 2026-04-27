@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Analysis History</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+  /* Filter bar */
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 20px;
+    padding: 16px;
+    background: #f8f9fa;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+  }
+  .filter-bar input[type="text"],
+  .filter-bar input[type="date"],
+  .filter-bar select {
+    padding: 8px 12px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-size: 13px;
+    background: white;
+  }
+  .filter-bar input[type="text"] { flex: 1; min-width: 160px; }
+  .filter-bar label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #555;
+    margin: 0;
+  }
+  .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-filter {
+    margin: 0;
+    padding: 8px 16px;
+    font-size: 13px;
+    background: #007bff;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .btn-filter:hover { background: #0056b3; }
+  .btn-clear {
+    margin: 0;
+    padding: 8px 16px;
+    font-size: 13px;
+    background: white;
+    color: #555;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .btn-clear:hover { background: #f1f1f1; }
+
+  /* Sentiment badges */
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge-positive { background: #d4edda; color: #1a7a3a; }
+  .badge-neutral  { background: #fff3cd; color: #856404; }
+  .badge-negative { background: #f8d7da; color: #842029; }
+
+  /* Table action buttons */
+  .btn-sm {
+    margin: 0;
+    padding: 4px 10px;
+    font-size: 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.15s;
+  }
+  .btn-view   { background: #e8f0fe; color: #1a56db; border-color: #c3d9ff; }
+  .btn-view:hover { background: #c3d9ff; }
+  .btn-reanalyze { background: #fff3cd; color: #856404; border-color: #ffe08a; }
+  .btn-reanalyze:hover { background: #ffe08a; }
+  .btn-delete { background: #f8d7da; color: #842029; border-color: #f5c6cb; }
+  .btn-delete:hover { background: #f5c6cb; }
+
+  .action-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+
+  /* Confidence mini bar */
+  .mini-bar-track {
+    background: #e9ecef;
+    border-radius: 4px;
+    height: 6px;
+    width: 80px;
+    display: inline-block;
+    vertical-align: middle;
+    overflow: hidden;
+  }
+  .mini-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+  .conf-label { font-size: 12px; color: #555; margin-left: 6px; }
+
+  /* Pagination */
+  .pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+  .page-btn {
+    margin: 0;
+    padding: 6px 12px;
+    font-size: 13px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    background: white;
+    color: #333;
+    cursor: pointer;
+    min-width: 36px;
+  }
+  .page-btn:hover { background: #e8f0fe; border-color: #007bff; color: #007bff; }
+  .page-btn.active { background: #007bff; color: white; border-color: #007bff; }
+  .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .page-info { font-size: 13px; color: #666; }
+
+  /* Export bar */
+  .export-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .export-bar span { font-size: 13px; color: #666; }
+  .export-btns { display: flex; gap: 8px; }
+  .btn-export {
+    margin: 0;
+    padding: 6px 14px;
+    font-size: 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    border: 1px solid #ccc;
+    background: white;
+    color: #333;
+    font-weight: 600;
+  }
+  .btn-export:hover { background: #f1f1f1; }
+
+  /* Empty state */
+  #emptyState {
+    text-align: center;
+    padding: 48px 20px;
+    color: #888;
+    display: none;
+  }
+  #emptyState .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  #emptyState p { font-size: 14px; }
+
+  /* Modal overlay */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 999;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: white;
+    border-radius: 10px;
+    padding: 28px;
+    max-width: 520px;
+    width: 90%;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+    position: relative;
+  }
+  .modal h3 { margin-bottom: 12px; font-size: 16px; }
+  .modal-text {
+    background: #f8f9fa;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 14px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: #333;
+    max-height: 200px;
+    overflow-y: auto;
+    margin-bottom: 14px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .modal-meta { font-size: 13px; color: #555; margin-bottom: 6px; }
+  .modal-close {
+    position: absolute;
+    top: 14px; right: 18px;
+    background: none;
+    border: none;
+    font-size: 20px;
+    cursor: pointer;
+    color: #888;
+    margin: 0;
+    padding: 0;
+    line-height: 1;
+  }
+  .modal-close:hover { color: #333; background: none; }
+
+  .table td { vertical-align: middle; }
+  .text-preview {
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    color: #444;
+  }
+  #loadingRow td { text-align: center; color: #888; padding: 32px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div><strong>TextAnalyzer</strong></div>
+  <div>
+    <a href="/analysis">Analyze</a>
+    <a href="/history">History</a>
+    <a href="/profile">Profile</a>
+    <a href="/login">Log Out</a>
+  </div>
+</nav>
+
+<div class="main">
+  <h2>Analysis History</h2>
+  <p style="color:#666; font-size:14px; margin-bottom:20px;">
+    View, filter, and manage your past text analyses.
+  </p>
+
+  <!-- Filter bar -->
+  <div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="Search text or keyword...">
+    <div class="filter-group">
+      <label>From</label>
+      <input type="date" id="dateFrom">
+    </div>
+    <div class="filter-group">
+      <label>To</label>
+      <input type="date" id="dateTo">
+    </div>
+    <div class="filter-group">
+      <label>Sentiment</label>
+      <select id="sentimentFilter">
+        <option value="">All</option>
+        <option value="positive">Positive</option>
+        <option value="neutral">Neutral</option>
+        <option value="negative">Negative</option>
+      </select>
+    </div>
+    <button class="btn-filter" onclick="applyFilters()">Apply</button>
+    <button class="btn-clear"  onclick="clearFilters()">Clear</button>
+  </div>
+
+  <!-- Export + count bar -->
+  <div class="export-bar">
+    <span id="resultCount">Loading...</span>
+    <div class="export-btns">
+      <button class="btn-export" onclick="exportCSV()">⬇ CSV</button>
+      <button class="btn-export" onclick="exportPDF()">⬇ PDF</button>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div style="overflow-x:auto;">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Date / Time</th>
+          <th>Text Preview</th>
+          <th>Sentiment</th>
+          <th>Confidence</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="historyBody">
+        <tr id="loadingRow"><td colspan="5">Loading history...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Empty state -->
+  <div id="emptyState">
+    <div class="empty-icon">📭</div>
+    <p>No analyses found. <a href="/analysis">Run your first analysis →</a></p>
+  </div>
+
+  <!-- Pagination -->
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <h3>Analysis Detail</h3>
+    <div class="modal-meta" id="modalDate"></div>
+    <div class="modal-meta" id="modalSentiment"></div>
+    <div class="modal-meta" id="modalConfidence"></div>
+    <div class="modal-text" id="modalText"></div>
+    <button style="margin:0; padding:8px 18px; font-size:13px;" onclick="reAnalyzeFromModal()">↩ Re-analyze this text</button>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='auth.js') }}"></script>
+<script>
+  const PAGE_SIZE = 10;
+  let allRecords  = [];
+  let filtered    = [];
+  let currentPage = 1;
+  let modalRecord = null;
+
+  // ── Load history ──────────────────────────────────────────────
+  async function loadHistory() {
+    const token = localStorage.getItem("token");
+    if (!token) { window.location.href = "/login"; return; }
+    try {
+      const res  = await fetch("/api/history", {
+        headers: { "Authorization": `Bearer ${token}` }
+      });
+      const data = await res.json();
+      allRecords  = Array.isArray(data) ? data : (data.history || []);
+      filtered    = [...allRecords];
+      render();
+    } catch {
+      document.getElementById("loadingRow").cells[0].textContent = "Failed to load history.";
+    }
+  }
+
+  // ── Render table ──────────────────────────────────────────────
+  function render() {
+    const body  = document.getElementById("historyBody");
+    const empty = document.getElementById("emptyState");
+    const total = filtered.length;
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const page  = filtered.slice(start, start + PAGE_SIZE);
+
+    document.getElementById("resultCount").textContent =
+      total === 0 ? "No results" : `Showing ${start + 1}–${Math.min(start + PAGE_SIZE, total)} of ${total} record${total !== 1 ? "s" : ""}`;
+
+    if (total === 0) {
+      body.innerHTML = "";
+      empty.style.display = "block";
+      document.getElementById("pagination").innerHTML = "";
+      return;
+    }
+
+    empty.style.display = "none";
+    body.innerHTML = page.map((r, i) => {
+      const idx        = start + i;
+      const sentiment  = (r.sentiment || "neutral").toLowerCase();
+      const confidence = r.confidence != null ? Math.round(r.confidence * 100) : null;
+      const confHtml   = confidence != null
+        ? `<div class="mini-bar-track"><div class="mini-bar-fill" style="width:${confidence}%;background:${barColor(sentiment)};"></div></div>
+           <span class="conf-label">${confidence}%</span>`
+        : "—";
+      const date = r.created_at
+        ? new Date(r.created_at).toLocaleString()
+        : (r.date || "—");
+      const preview = (r.text || "").slice(0, 80) + ((r.text || "").length > 80 ? "…" : "");
+
+      return `<tr>
+        <td style="font-size:13px; white-space:nowrap; color:#555;">${date}</td>
+        <td><div class="text-preview" title="${escHtml(r.text || "")}">${escHtml(preview)}</div></td>
+        <td><span class="badge badge-${sentiment}">${sentiment}</span></td>
+        <td>${confHtml}</td>
+        <td>
+          <div class="action-btns">
+            <button class="btn-sm btn-view"      onclick="viewDetail(${idx})">👁 View</button>
+            <button class="btn-sm btn-reanalyze" onclick="reAnalyze(${idx})">↩ Re-analyze</button>
+            <button class="btn-sm btn-delete"    onclick="deleteRecord(${idx})">🗑 Delete</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join("");
+
+    renderPagination(total);
+  }
+
+  function barColor(s) {
+    return s === "positive" ? "#28a745" : s === "negative" ? "#dc3545" : "#ffc107";
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  // ── Pagination ────────────────────────────────────────────────
+  function renderPagination(total) {
+    const pages = Math.ceil(total / PAGE_SIZE);
+    if (pages <= 1) { document.getElementById("pagination").innerHTML = ""; return; }
+
+    let html = `<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?"disabled":""}>‹ Prev</button>`;
+    for (let p = 1; p <= pages; p++) {
+      if (pages > 7 && Math.abs(p - currentPage) > 2 && p !== 1 && p !== pages) {
+        if (p === 2 || p === pages - 1) html += `<span style="padding:0 4px;color:#888;">…</span>`;
+        continue;
+      }
+      html += `<button class="page-btn ${p===currentPage?"active":""}" onclick="goPage(${p})">${p}</button>`;
+    }
+    html += `<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===pages?"disabled":""}>Next ›</button>`;
+    html += `<span class="page-info">Page ${currentPage} of ${pages}</span>`;
+    document.getElementById("pagination").innerHTML = html;
+  }
+
+  function goPage(p) {
+    const pages = Math.ceil(filtered.length / PAGE_SIZE);
+    if (p < 1 || p > pages) return;
+    currentPage = p;
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // ── Filters ───────────────────────────────────────────────────
+  function applyFilters() {
+    const search    = document.getElementById("searchInput").value.toLowerCase();
+    const dateFrom  = document.getElementById("dateFrom").value;
+    const dateTo    = document.getElementById("dateTo").value;
+    const sentiment = document.getElementById("sentimentFilter").value;
+
+    filtered = allRecords.filter(r => {
+      const text = (r.text || "").toLowerCase();
+      const date = new Date(r.created_at || r.date || 0);
+      const sent = (r.sentiment || "").toLowerCase();
+
+      if (search    && !text.includes(search)) return false;
+      if (dateFrom  && date < new Date(dateFrom)) return false;
+      if (dateTo    && date > new Date(dateTo + "T23:59:59")) return false;
+      if (sentiment && sent !== sentiment) return false;
+      return true;
+    });
+
+    currentPage = 1;
+    render();
+  }
+
+  function clearFilters() {
+    document.getElementById("searchInput").value    = "";
+    document.getElementById("dateFrom").value       = "";
+    document.getElementById("dateTo").value         = "";
+    document.getElementById("sentimentFilter").value = "";
+    filtered    = [...allRecords];
+    currentPage = 1;
+    render();
+  }
+
+  // ── Actions ───────────────────────────────────────────────────
+  function viewDetail(idx) {
+    const r = filtered[idx];
+    modalRecord = r;
+    document.getElementById("modalDate").textContent       = "Date: " + (r.created_at ? new Date(r.created_at).toLocaleString() : r.date || "—");
+    document.getElementById("modalSentiment").innerHTML    = "Sentiment: <span class='badge badge-" + (r.sentiment||"neutral").toLowerCase() + "'>" + (r.sentiment||"neutral") + "</span>";
+    document.getElementById("modalConfidence").textContent = r.confidence != null ? "Confidence: " + Math.round(r.confidence * 100) + "%" : "";
+    document.getElementById("modalText").textContent       = r.text || "";
+    document.getElementById("modalOverlay").classList.add("open");
+  }
+
+  function closeModal() {
+    document.getElementById("modalOverlay").classList.remove("open");
+    modalRecord = null;
+  }
+
+  function reAnalyze(idx) {
+    const r = filtered[idx];
+    sessionStorage.setItem("reanalyze_text", r.text || "");
+    window.location.href = "/analysis";
+  }
+
+  function reAnalyzeFromModal() {
+    if (!modalRecord) return;
+    sessionStorage.setItem("reanalyze_text", modalRecord.text || "");
+    window.location.href = "/analysis";
+  }
+
+  async function deleteRecord(idx) {
+    const r = filtered[idx];
+    if (!confirm("Delete this record?")) return;
+    const token = localStorage.getItem("token");
+    try {
+      const res = await fetch(`/api/history/${r.id}`, {
+        method: "DELETE",
+        headers: { "Authorization": `Bearer ${token}` }
+      });
+      if (res.ok) {
+        allRecords = allRecords.filter(x => x.id !== r.id);
+        filtered   = filtered.filter(x => x.id !== r.id);
+        if ((currentPage - 1) * PAGE_SIZE >= filtered.length && currentPage > 1) currentPage--;
+        render();
+      } else {
+        alert("Could not delete record.");
+      }
+    } catch { alert("Error deleting record."); }
+  }
+
+  // ── Export ────────────────────────────────────────────────────
+  function exportCSV() {
+    if (!filtered.length) { alert("No records to export."); return; }
+    const header = ["Date", "Text", "Sentiment", "Confidence"];
+    const rows   = filtered.map(r => [
+      r.created_at ? new Date(r.created_at).toLocaleString() : (r.date || ""),
+      `"${(r.text || "").replace(/"/g, '""')}"`,
+      r.sentiment || "",
+      r.confidence != null ? Math.round(r.confidence * 100) + "%" : ""
+    ]);
+    const csv  = [header, ...rows].map(r => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    a.href = url; a.download = "analysis_history.csv"; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportPDF() {
+    if (!filtered.length) { alert("No records to export."); return; }
+    const rows = filtered.map(r =>
+      `<tr>
+        <td>${r.created_at ? new Date(r.created_at).toLocaleString() : (r.date||"")}</td>
+        <td>${escHtml((r.text||"").slice(0,100))}${(r.text||"").length>100?"…":""}</td>
+        <td>${r.sentiment||""}</td>
+        <td>${r.confidence!=null?Math.round(r.confidence*100)+"%":""}</td>
+      </tr>`
+    ).join("");
+    const html = `<html><head><title>Analysis History</title>
+      <style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}
+      th,td{border:1px solid #ddd;padding:8px;font-size:12px}th{background:#f2f2f2}</style>
+      </head><body><h2>Analysis History</h2>
+      <table><thead><tr><th>Date</th><th>Text</th><th>Sentiment</th><th>Confidence</th></tr></thead>
+      <tbody>${rows}</tbody></table></body></html>`;
+    const win = window.open("", "_blank");
+    win.document.write(html);
+    win.document.close();
+    win.print();
+  }
+
+  // Close modal on overlay click
+  document.getElementById("modalOverlay").addEventListener("click", function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  loadHistory();
+</script>
+</body>
+</html>
